@@ -1,482 +1,2625 @@
-# SE Frontend Boilerplate
+# KPZ_FRONTEND
 
-Шаблон фронтенду для курсу «Конструювання програмного забезпечення»: React 19, TypeScript, Vite, TanStack Router і Query, Zustand, React Hook Form + Zod, Tailwind CSS. Це форк [vite-react-boilerplate](https://github.com/RicardoValdovinos/vite-react-boilerplate) з виправленими помилками (перелік — у кінці інструкції). Пара до нього — бекенд [se-backend-boilerplate](https://github.com/University-of-Intelligent-Technologies/se-backend-boilerplate).
+## Система обліку майна та персоналу
 
-Нижче — інструкція українською; після лінії — оригінальний README англійською.
+**KPZ_FRONTEND** — клієнтська частина навчальної інформаційної системи обліку майна та персоналу, розроблена в межах лабораторних робіт із дисципліни «Компоненти програмного забезпечення».
 
-## 1. Що встановити
+Застосунок реалізований із використанням React, TypeScript та Vite.
 
-| Інструмент | Windows | macOS / Linux |
-|---|---|---|
-| **Git** | [Git for Windows](https://git-scm.com/download/win), налаштування за замовчуванням | macOS: `xcode-select --install` або `brew install git`; Linux: пакет `git` |
-| **Node.js 24 LTS** (мінімум 22.13) | інсталятор з [nodejs.org](https://nodejs.org) | інсталятор з [nodejs.org](https://nodejs.org) або [nvm](https://github.com/nvm-sh/nvm): `nvm install 24` |
-| **pnpm 10** | у новому терміналі: `npm install -g pnpm@10` | те саме: `npm install -g pnpm@10` |
+Основним призначенням системи є забезпечення зручного вебінтерфейсу для керування інформацією про працівників і місця зберігання майна.
 
-Перевірка в **новому** терміналі: `git --version`, `node -v` (v22.13 або новіше), `pnpm -v` (10.x).
+Клієнтський застосунок взаємодіє із серверною частиною через REST API.
 
-Редактор — WebStorm (безкоштовний для студентів) або VS Code.
+Для виконання HTTP-запитів використовується Axios, для керування серверними даними — TanStack Query, а для маршрутизації — TanStack Router.
 
-## 2. Клонування
+У системі реалізовано JWT-авторизацію користувачів, валідацію форм і захист окремих маршрутів від неавторизованого доступу.
 
-```bash
-git clone https://github.com/University-of-Intelligent-Technologies/se-frontend-boilerplate.git
-cd se-frontend-boilerplate
-```
+### Репозиторії проєкту
 
-Саме клонуйте, а не завантажуйте ZIP: без теки `.git` не встановляться git-хуки (див. розділ 8).
-
-## 3. Запуск
-
-```bash
-pnpm install
-pnpm dev
-```
-
-Відкрийте <http://localhost:5173>. Має з'явитися синя сторінка «Hello, world!»; кнопка `translate` перемикає текст на «¡Hola, Mundo!». Унизу ліворуч — кнопка devtools TanStack Router, праворуч — TanStack Query: вони є лише в режимі розробки.
-
-Зупинити сервер — `Ctrl+C` у терміналі. Після `git pull` спершу знову виконайте `pnpm install`: могли змінитися залежності.
-
-Де що лежить: сторінки — `src/pages`, маршрути — `src/routes` (за назвою файлу, див. лекцію «Маршрутизація у SPA»; `src/routeTree.gen.ts` генерується сам, руками не редагується), переклади — `src/assets/locales`.
-
-## 4. Дебаг
-
-**У браузері.** `F12` → вкладка **Sources** → `Ctrl+P` → `Home.tsx` → клікніть номер рядка в `onTranslateButtonClick`, щоб поставити брейкпоінт → натисніть `translate`: виконання зупиниться, ліворуч видно значення змінних. Дев-сервер віддає source maps, тож ви бачите свій TypeScript, а не зібраний код. Для дерева компонентів, props і стану встановіть розширення [React Developer Tools](https://react.dev/learn/react-developer-tools).
-
-**WebStorm.** Запустіть `pnpm dev`, далі *Run → Edit Configurations → + → JavaScript Debug*, URL `http://localhost:5173` → *Debug*. Брейкпоінти ставте прямо у файлах `src/*.tsx`.
-
-**VS Code.** Запустіть `pnpm dev`, далі *Run and Debug* (`Ctrl+Shift+D`) → **Debug in Chrome** → `F5`. Конфігурація вже є в `.vscode/launch.json`; там же **Debug unit tests (Vitest)**.
-
-## 5. З'єднання з бекендом
-
-Адреса API задана в `.env`: `VITE_API_URL="http://localhost:4000"` — це [se-backend-boilerplate](https://github.com/University-of-Intelligent-Technologies/se-backend-boilerplate), його маршрути починаються з `/v1`. Щоб змінити адресу лише у себе, створіть поруч файл `.env.local` з рядком `VITE_API_URL=...` (він у `.gitignore`) і перезапустіть `pnpm dev`.
-
-Вхід і запит із токеном:
-
-```ts
-const api = import.meta.env.VITE_API_URL;
-
-const login = await fetch(`${api}/v1/auth/login`, {
-	method: "POST",
-	headers: { "Content-Type": "application/json" },
-	body: JSON.stringify({ email: "admin@admin.com", password: "pass1" }), // користувач із сидів бекенду
-});
-// у шаблоні ts-reset: json() повертає unknown, тож тип відповіді вказуємо явно
-const { data: token } = (await login.json()) as { data: string }; // "Bearer eyJ..."
-
-const users = await fetch(`${api}/v1/users`, { headers: { Authorization: token } });
-const freshToken = users.headers.get("token"); // бекенд оновлює токен у кожній відповіді
-```
-
-Бекенд дозволяє запити з інших адрес (CORS) і відкриває браузеру заголовок `token`. Якщо в консолі `Failed to fetch` чи `ERR_CONNECTION_REFUSED` — бекенд не запущено або він на іншому порту.
-
-## 6. Збірка й Docker
-
-```bash
-pnpm build      # перевірка типів + production-збірка в dist/
-pnpm preview    # запустити збірку: http://localhost:4173
-```
-
-Docker-образ (nginx) пакує вже зібрану теку `dist/`, тож спершу `pnpm build`:
-
-```bash
-pnpm build
-docker build -t se-frontend .
-docker run --rm -p 8080:80 se-frontend   # http://localhost:8080
-```
-
-Будь-яка адреса застосунку (наприклад, `/tasks/1` після оновлення сторінки) віддає `index.html`, і далі сторінку малює роутер.
-
-## 7. Тести
-
-- `pnpm test:unit` — unit-тести (Vitest + Testing Library); приклад — `src/pages/Home.test.tsx`.
-- `pnpm test:e2e` — e2e-тести (Playwright); перед першим запуском — `pnpm exec playwright install`. Приклад у `e2e/` відкриває playwright.dev, тож потрібен інтернет.
-- `pnpm test` — обидва набори.
-
-## 8. Коміти
-
-Під час `pnpm install` вмикаються git-хуки (Husky): кожне повідомлення коміту перевіряє commitlint за форматом [Conventional Commits](https://www.conventionalcommits.org) — `тип: опис`:
-
-```bash
-git commit -m "feat: add the tasks page"
-git commit -m "fix: show an error when login fails"
-```
-
-Типи: `feat` (нова можливість), `fix` (виправлення), `docs`, `style`, `refactor`, `test`, `chore`. Повідомлення без типу (`git commit -m "update"`) буде відхилено з помилками `subject may not be empty` / `type may not be empty`. Якщо не хочете згадувати формат — `git add .`, потім `pnpm commitizen`: майстер сам запитає тип і опис.
-
-## 9. Корисні команди
-
-| Команда | Що робить |
-|---|---|
-| `pnpm dev` | дев-сервер з гарячим перезавантаженням |
-| `pnpm build` / `pnpm preview` | production-збірка / її запуск |
-| `pnpm lint` / `pnpm lint:fix` | ESLint / з автовиправленням |
-| `pnpm format` | Prettier для `src/` |
-| `pnpm test:unit` | unit-тести |
-| `pnpm commitizen` | майстер повідомлення коміту |
-
-## 10. Типові проблеми
-
-- **`pnpm`, `node` або `git` не знайдено** — закрийте й знову відкрийте термінал (і WebStorm/VS Code) після встановлення.
-- **Windows PowerShell: `pnpm.ps1 cannot be loaded because running scripts is disabled`** (або те саме з `npm.ps1`) — один раз виконайте `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` і відкрийте термінал заново. Або працюйте в Git Bash чи терміналі WebStorm.
-- **`WARN Unsupported engine: wanted: {"node":">=22.13"}`** — стара версія Node: встановіть Node 24 LTS, відкрийте новий термінал, перевірте `node -v`, потім знову `pnpm install`.
-- **`Error: Port 5173 is already in use`** — уже запущено інший `pnpm dev` (можливо, в іншому вікні); закрийте його або запустіть `pnpm dev --port 5174`.
-- **Коміт відхилено (`husky - commit-msg script failed`)** — повідомлення не у форматі `тип: опис`, див. розділ 8.
-- **Запити до API падають** — запущено бекенд? Збігається порт у `VITE_API_URL`? Після зміни `.env`/`.env.local` перезапустіть `pnpm dev`.
-
-## 11. Чим цей форк відрізняється від оригіналу
-
-- виправлено імпорти після перейменування `utils.ts` → `utilities.ts` (без цього `pnpm dev` падав);
-- переклади вантажаться за абсолютною адресою й не ламаються на вкладених маршрутах (`/tasks/1`); запитуються лише мови, для яких є файли (без помилок у консолі для `uk`);
-- `.gitattributes`: на Windows файли отримують LF, і git-хуки не ламаються через CRLF;
-- прибрано інтерактивний майстер commitizen із git-хука (на Windows блокував коміти); commitlint лишився;
-- nginx у Docker-образі віддає `index.html` для адрес застосунку і 404 для відсутніх файлів збірки;
-- плагін TanStack Router стоїть перед `react()`; `routeTree.gen.ts` збережено у форматі генератора, тож він не «змінюється» після першого запуску;
-- типи `.env` відповідають самому `.env`; додано `VITE_API_URL` для бекенду курсу;
-- ESLint: увімкнено всі рекомендовані правила доступності (jsx-a11y); прибрано невикористаний `tailwind.config.js`;
-- виправлено налаштування Vitest і додано приклад unit-тесту; конфігурації дебагу для VS Code;
-- зафіксовано версії Node (`engines`, `.nvmrc`) і pnpm (`packageManager`).
+- **Frontend:** [KPZ_FRONTEND](https://github.com/MRBorovski/KPZ_FRONTEND)
+- **Backend:** [KPZ_BACKEND](https://github.com/MRBorovski/KPZ_BACKEND)
 
 ---
 
-# Vite React Boilerplate
+## 1. Мета проєкту
 
-![](/public/vite-react-boilerplate.png)
+Метою проєкту є розробка клієнтської частини інформаційної системи обліку майна та персоналу з використанням сучасних технологій веброзробки.
 
-Everything you need to kick off your next Vite + React web app!
+Для досягнення поставленої мети було визначено такі завдання:
 
-## Table of Contents
+1. Створити React-застосунок із використанням TypeScript.
+2. Налаштувати середовище розробки Vite.
+3. Реалізувати маршрутизацію за допомогою TanStack Router.
+4. Організувати взаємодію із серверним REST API.
+5. Використати Axios для виконання HTTP-запитів.
+6. Використати TanStack Query для керування серверними даними.
+7. Реалізувати інтерфейс перегляду працівників.
+8. Додати можливість створення, редагування та видалення працівників.
+9. Реалізувати аналогічні операції для місць зберігання.
+10. Створити сторінку авторизації користувача.
+11. Реалізувати збереження JWT за допомогою Zustand.
+12. Налаштувати автоматичне додавання JWT до HTTP-запитів.
+13. Реалізувати захист маршрутів.
+14. Використати React Hook Form та Zod для валідації форм.
+15. Створити зручний користувацький інтерфейс.
+16. Перевірити роботу застосунку та взаємодію з бекендом.
+17. Виконати фінальну збірку та перевірку ESLint.
 
-- [Overview](#overview)
-- [Requirements](#requirements)
-- [Getting Started](#getting-started)
-- [Important Note](#important-note)
-- [Testing](#testing)
-- [Preparing for Deployment](#preparing-for-deployment)
-- [DevTools](#devtools)
-- [Installed Packages](#installed-packages)
+---
 
-## Overview
+## 2. Основні можливості системи
 
-Built with type safety, scalability, and developer experience in mind. A batteries included Vite + React template.
+### 2.1. Управління працівниками
 
-- [pnpm](https://pnpm.io) - A strict and efficient alternative to npm with up to 3x faster performance
-- [TypeScript](https://www.typescriptlang.org) - A typed superset of JavaScript designed with large scale applications in mind
-- [ESLint](https://eslint.org) - Static code analysis to help find problems within a codebase
-- [Prettier](https://prettier.io) - An opinionated code formatter
-- [Vite](https://vitejs.dev) - Feature rich and highly optimized frontend tooling with TypeScript support out of the box
-- [React](https://react.dev) - A modern front-end JavaScript library for building user interfaces based on components
-- [Tailwind CSS](https://tailwindcss.com) - A utility-first CSS framework packed with classes to build any web design imaginable
-- [Storybook](https://storybook.js.org) - A frontend workshop for building UI components and pages in isolation
-- [TanStack Router](https://tanstack.com/router/v1) - Fully typesafe, modern and scalable routing for React applications
-- [TanStack Query](https://tanstack.com/query/latest) - Declarative, always-up-to-date auto-managed queries and mutations
-- [TanStack Table](https://tanstack.com/table/v8) - Headless UI for building powerful tables & datagrids
-- [Zustand](https://zustand-demo.pmnd.rs) - An unopinionated, small, fast and scalable bearbones state-management solution
-- [React Hook Form](https://react-hook-form.com) - Performant, flexible and extensible forms with easy-to-use validation
-- [Zod](https://zod.dev) - TypeScript-first schema validation with static type inference
-- [React Testing Library](https://testing-library.com) - A very light-weight, best practice first, solution for testing React components
-- [Vitest](https://vitest.dev) - A blazing fast unit test framework powered by Vite
-- [Playwright](https://playwright.dev) - Enables reliable end-to-end testing for modern web apps
-- [Nivo](https://nivo.rocks) - A rich set of data visualization components, built on top of D3 and React
-- [react-i18next](https://react.i18next.com/) - A powerful internationalization framework for React/React Native based on i18next
-- [Faker](https://fakerjs.dev/) - Generate massive amounts of fake (but realistic) data for testing and development
-- [Dayjs](https://day.js.org/en/) - A minimalist JavaScript library that parses, validates, manipulates, and displays dates and times for modern browsers
-- [Husky](https://github.com/typicode/husky#readme) + [Commitizen](https://github.com/commitizen/cz-cli#readme) + [Commitlint](https://github.com/conventional-changelog/commitlint#readme) - Git hooks and commit linting to ensure use of descriptive and practical commit messages
-- [ts-reset](https://github.com/total-typescript/ts-reset#readme) - Improvements for TypeScripts built-in typings for use in applications
-- [Docker](https://www.docker.com) - Containerization tool for deploying your vite-react-boilerplate app
+Клієнтський застосунок надає користувачу можливість працювати з інформацією про працівників.
 
-A more detailed list of the included packages can be found in the [Installed Packages](#installed-packages) section. Packages not shown above include Devtools, ui helper libraries, and eslint plugins/configs.
+Реалізовано такі функції:
 
-## Requirements
+- Перегляд списку працівників.
+- Отримання інформації про окремого працівника.
+- Створення нового працівника.
+- Редагування інформації.
+- Видалення працівника.
+- Відображення результатів виконання операцій.
+- Повідомлення про помилки під час роботи з API.
 
-- [NodeJS 22.13+](https://nodejs.org/en) (24 LTS recommended, see `.nvmrc`)
-- [pnpm](https://pnpm.io) (or equivalent)
+Для кожного працівника відображаються такі дані:
 
-If you'd like to use the included Dockerfile then [Docker](https://www.docker.com) is required as well:
+| Поле | Опис |
+|---|---|
+| ID | Унікальний ідентифікатор працівника |
+| ПІБ | Повне ім'я працівника |
+| Звання | Звання працівника |
+| Посада | Посада працівника |
+| Дії | Редагування та видалення запису |
 
-## Getting Started
+Операції виконуються через REST API серверної частини.
 
-Getting started is a simple as cloning the repository
+### 2.2. Управління місцями зберігання
 
+У системі реалізовано окремий розділ для керування місцями зберігання майна.
+
+Користувач може:
+
+- Переглядати список місць зберігання.
+- Створювати нові записи.
+- Редагувати наявні місця зберігання.
+- Видаляти записи.
+- Призначати відповідального працівника.
+- Переглядати інформацію про відповідальну особу.
+
+Основні дані, що відображаються в таблиці:
+
+| Поле | Опис |
+|---|---|
+| ID | Ідентифікатор місця зберігання |
+| Назва | Назва складу або місця зберігання |
+| Відповідальний | Повне ім'я відповідального працівника |
+| Звання | Звання відповідального працівника |
+| Посада | Посада відповідального працівника |
+| Дії | Редагування та видалення запису |
+
+Під час створення або редагування місця зберігання відповідальний працівник вибирається зі списку.
+
+Список працівників завантажується із серверного API.
+
+### 2.3. Авторизація користувачів
+
+Для входу до системи реалізовано окрему сторінку авторизації.
+
+Користувач вводить:
+
+- Email.
+- Пароль.
+
+Після надсилання форми застосунок виконує HTTP-запит до сервера.
+
+У разі успішної авторизації сервер повертає JWT, який використовується для подальшої взаємодії з API.
+
+Для керування станом авторизації використовується Zustand.
+
+Реалізовано:
+
+1. Вхід користувача.
+2. Збереження JWT.
+3. Автоматичне додавання токена до HTTP-запитів.
+4. Збереження стану авторизації після оновлення сторінки.
+5. Вихід із системи.
+6. Перенаправлення на сторінку входу за відсутності токена.
+
+### 2.4. Валідація форм
+
+Для керування формами використовується React Hook Form.
+
+Для перевірки введених значень застосовується Zod.
+
+Валідація дозволяє:
+
+- Перевіряти обов'язкові поля.
+- Контролювати мінімальну довжину текстових значень.
+- Перевіряти формат email.
+- Перевіряти вибір відповідального працівника.
+- Відображати повідомлення про помилки.
+
+Це допомагає запобігати надсиланню некоректних даних із клієнтського застосунку.
+
+### 2.5. Користувацький інтерфейс
+
+Для оформлення інтерфейсу використовується Tailwind CSS.
+
+Застосунок має спільний макет сторінок із бічним меню навігації.
+
+Основні розділи:
+
+- Головна сторінка.
+- Працівники.
+- Місця зберігання.
+- Авторизація.
+
+Інтерфейс містить:
+
+- Навігаційне меню.
+- Таблиці з даними.
+- Форми створення та редагування.
+- Кнопки керування записами.
+- Повідомлення про успішні операції та помилки.
+- Індикатори завантаження.
+- Кнопку входу або виходу залежно від стану авторизації.
+
+### 2.6. Взаємодія з серверною частиною
+
+Фронтенд використовує REST API, реалізований у проєкті KPZ_BACKEND.
+
+Для обміну інформацією використовуються HTTP-запити та JSON.
+
+Основні групи запитів:
+
+- Авторизація користувачів.
+- Отримання списку працівників.
+- Створення, оновлення та видалення працівників.
+- Отримання списку місць зберігання.
+- Створення, оновлення та видалення місць зберігання.
+
+У локальному середовищі серверний API працює за адресою:
+
+`http://localhost:4000/v1`
+
+## 3. Використані технології
+
+### 3.1. Основні технології
+
+Для реалізації клієнтської частини інформаційної системи обліку майна та персоналу використано React, TypeScript та Vite.
+
+Додаткові бібліотеки забезпечують маршрутизацію, взаємодію із сервером, керування станом авторизації, обробку форм і стилізацію інтерфейсу.
+
+| Технологія | Призначення |
+|---|---|
+| React | Розробка компонентів користувацького інтерфейсу |
+| TypeScript | Статична типізація програмного коду |
+| Vite | Середовище розробки та збірка застосунку |
+| TanStack Router | Маршрутизація між сторінками |
+| TanStack Query | Отримання, кешування та оновлення серверних даних |
+| Axios | Виконання HTTP-запитів |
+| Zustand | Керування станом авторизації |
+| React Hook Form | Керування формами введення |
+| Zod | Валідація введених даних |
+| Tailwind CSS | Стилізація користувацького інтерфейсу |
+| ESLint | Статичний аналіз програмного коду |
+| pnpm | Керування залежностями та командами проєкту |
+
+### 3.2. React
+
+React використовується як основна бібліотека для створення користувацького інтерфейсу.
+
+Інтерфейс застосунку складається з окремих компонентів, які відповідають за відображення сторінок, форм, таблиць і навігації.
+
+Компонентний підхід дозволяє:
+
+- Розділяти інтерфейс на логічні частини.
+- Повторно використовувати компоненти.
+- Спрощувати підтримку програмного коду.
+- Оновлювати інтерфейс відповідно до змін даних.
+- Відокремлювати логіку представлення від взаємодії з API.
+
+### 3.3. TypeScript
+
+TypeScript використовується для статичної типізації даних, компонентів і функцій.
+
+У проєкті визначено типи та інтерфейси для основних предметних сутностей:
+
+- Employee.
+- StorageLocation.
+- Даних створення та оновлення записів.
+- Відповідей API.
+- Стану авторизації.
+
+Використання TypeScript дозволяє виявляти частину помилок ще до запуску застосунку.
+
+### 3.4. Vite
+
+Vite використовується для запуску середовища розробки та формування збірки застосунку.
+
+Основні можливості:
+
+- Швидкий запуск локального сервера.
+- Автоматичне оновлення інтерфейсу під час розробки.
+- Обробка TypeScript та React-компонентів.
+- Створення оптимізованої збірки.
+
+Для запуску середовища розробки використовується команда:
+
+```bash
+pnpm run dev
 ```
-git clone git@github.com:RicardoValdovinos/vite-react-boilerplate.git
-```
 
-Changing into the new directory
+Для створення збірки:
 
-```
-cd vite-react-boilerplate
-```
-
-Removing the .git folder (and any additional files, folders or dependencies you may not need)
-
-```
-rm -rf .git
-```
-
-Installing dependencies
-
-```
-pnpm install
-```
-
-And running the setup script (initializes git repository and husky and installs playwright)
-
-```
-pnpm run setup
-```
-
-Congrats! You're ready to starting working on that new project!
-
-If you'd rather run the commands above in one go, check out the command below:
-
-```
-git clone git@github.com:RicardoValdovinos/vite-react-boilerplate.git &&\
-cd vite-react-boilerplate &&\
-rm -rf .git &&\
-pnpm install &&\
-pnpm run setup
-```
-
-**Note**: This project comes with two git hooks added by [husky](https://typicode.github.io/husky/). A prepare-commit-msg hook to run the [Commitizen](https://github.com/commitizen/cz-cli#readme) cli for those nice commit messages and a commit-msg hook to run [Commitlint](https://commitlint.js.org/#/) on the message itself. Commitlint will ensure the commit message follows the [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/) (it will if you used commitizen).
-
-If you wish to remove any hooks, simply delete the corresponding file in the .husky directory.
-
-## Important Note
-
-1. This boilerplate project does not include a demo. At most, a few utilities (types, devtools, initial home page routes) are included. There is no glue to get in your way when trying to modify the template.
-
-2. Due to empty directories not being included in git commits, placeholder README files have been added to these empty directories. These README files contain simple descriptions about how the different directories in the accompanying folder structure may be used. As an example check out the [recommended component organizational structure](src/components/README.md) as well as the [recommended folder structure](src/features/README.md).
-
-3. [Faker](https://fakerjs.dev/) is included to encourage more isolated testing and allow for rapid development of demos and MVPs. However, please make note that, [due to a bug](https://github.com/faker-js/faker/issues/1791), importing Faker from the main package (without a locale) will result in the entire Faker lib being imported causing bundle sizes to increase up to 2+ MB. Instead prefer [localized imports](https://fakerjs.dev/guide/localization.html#individual-localized-packages) as shown below.
-
-   ```
-   // import { faker } from '@faker-js/faker';
-   import { faker } from '@faker-js/faker/locale/en'; // prefer localization when possible
-   ```
-
-   The imported lib will instead be around 600 KB. Nonetheless, Faker should **NOT** be used in production and instead be limited to testing and demos.
-
-4. Starting May 2025, this project and its dependencies are set to be updated once a month or as issues/PR's come in.
-
-## Testing
-
-Unit testing is handled by React Testing Library and Vitest while End-to-End (E2E) Testing is conducted by Playwright.
-
-If you'd like to run all tests, Unit and E2E alike, execute the following command:
-
-```
-pnpm run test
-```
-
-### Unit Testing
-
-When running unit test scripts, it is assumed that unit tests will be colocated with the source files. Take a look at the placeholder README file in `src/components` for [an example](src/components/README.md).
-
-If you'd like to execute unit tests specifically, the below command will execute vitest:
-
-```
-pnpm run test:unit
-```
-
-If instead you are interested in coverage reporting, run:
-
-```
-pnpm run test:unit:coverage
-```
-
-All unit tests run in watch mode by default. If you'd like to disable watch mode, change the package.json test scripts with the following
-
-before:
-
-```
-"scripts": {
-  	"test:unit": "vitest src/",
-	"test:unit:coverage": "vitest --coverage src/"
-}
-```
-
-After:
-
-```
-"scripts": {
-  	"test:unit": "vitest run src/",
-	"test:unit:coverage": "vitest run --coverage src/"
-}
-```
-
-**Note**: Faker is included to provide mock data. See the [Important Note](#important-note) section for crucial details regarding this package. Specifically, point 3.
-
-### End-to-End (E2E) Testing
-
-Running E2E tests use a similar syntax to running unit tests:
-
-```
-pnpm run test:e2e
-```
-
-If you wish to see the reports, run:
-
-```
-pnpm run test:e2e:report
-```
-
-## Preparing for Deployment
-
-Instructions are provided for deploying both with and without Docker. Both options still require a platform to host the application.
-
-### Without Docker
-
-Deploying is as easy as running
-
-```
+```bash
 pnpm run build
 ```
 
-and pointing your web server to the generated `index.html` file found at `dist/index.html`
+### 3.5. TanStack Router
 
-### With Docker
+TanStack Router забезпечує маршрутизацію між сторінками застосунку.
 
-A Dockerfile with an [NGINX](https://www.nginx.com) base image is also provided for quick and easy deployments. Simply execute the following commands:
+У проєкті використовується файлова маршрутизація.
 
-1. `pnpm run build`
-2. `docker build . -t <container_name>`
-   - Example: `docker build . -t todo-app`
-3. `docker run  -p <port_number>:80 <container_name>`
-   - Example: `docker run -p 8080:80 todo-app`
+Кожна сторінка має відповідний маршрут, який визначається файлами каталогу `src/routes`.
 
-### Continuous Integration
+Основні маршрути:
 
-Due to the vast array of tools, opinions, requirements and preferences a CI template is not included in this project.
+| Маршрут | Призначення |
+|---|---|
+| `/` | Головна сторінка |
+| `/login` | Авторизація користувача |
+| `/employees` | Список працівників |
+| `/employees/new` | Створення працівника |
+| `/employees/$employeeId` | Редагування працівника |
+| `/storage-locations` | Список місць зберігання |
+| `/storage-locations/new` | Створення місця зберігання |
+| `/storage-locations/$locationId` | Редагування місця зберігання |
 
-## Devtools
+Для перевірки доступу до окремих маршрутів використовується механізм `beforeLoad`.
 
-This project includes a set of Devtools. Some are additional package dependencies whereas others come built-in to the packages themselves.
+### 3.6. TanStack Query
 
-### Devtool dependencies:
+TanStack Query використовується для роботи із серверними даними.
 
-- [@tanstack/react-query-devtools](https://tanstack.com/query/v4/docs/react/devtools) - Dedicated dev tools to help visualize the inner workings of React Query
-- [@tanstack/router-devtools](https://tanstack.com/router/v1/docs/devtools) - Dedicated dev tools to help visualize the inner workings of TanStack Router
-- [@tanstack/react-table-devtools](https://www.npmjs.com/package/@tanstack/react-table-devtools) - Dedicated dev tools to help visualize the inner workings of TanStack Table
-- [@hookform/DevTools](https://react-hook-form.com/dev-tools) - React Hook Form Devtools to help debug forms with validation
+Бібліотека забезпечує:
 
-A set of utility components are provided in `src/components/utils/development-tools/`. These [wrapper components](https://tanstack.com/router/v1/docs/devtools#only-importing-and-using-devtools-in-developmentgit) check whether the application is running in development or production mode and render the component or null respectively. In other words, you can confidently use them during development without having to worry about them showing up for end users in production.
+- Виконання запитів на отримання інформації.
+- Кешування результатів.
+- Відстеження стану завантаження.
+- Обробку помилок запитів.
+- Виконання операцій створення, оновлення та видалення.
+- Оновлення кешу після зміни даних.
 
-**TanStack Query Devtools** are ready to go out of the box. The development vs. production rendering mechanism is built into the devtools. If you do wish to [render the devtools in production](https://tanstack.com/query/latest/docs/react/devtools) you can freely do so by following the TanStack Query Devtools documentation. The devtools component can be found in `src/App.tsx`.
+Для отримання інформації використовуються хуки `useQuery`.
 
-When running the application in development mode you can find the TanStack Query Devtools icon in the bottom left corner of the page sporting the [React Query Logo](https://img.stackshare.io/service/25599/default_c6db7125f2c663e452ba211df91b2ced3bb7f0ff.png).
+Для операцій зміни даних використовується `useMutation`.
 
-**TanStack Router Devtools**, however, utilizes its respective utility component in this project. The initial setup has been taken care of but if you wish to modify or remove the component, have a look in `src/App.tsx`.
+Після успішних CRUD-операцій відповідні запити інвалідуються через `invalidateQueries`, що дозволяє оновлювати дані в інтерфейсі.
 
-The TanStack Router Devtools icon can be found in the bottom right corner of the page denoted by the vertically stacked "TANSTACK ROUTER" logo.
+### 3.7. Axios
 
-The above components, along with their imports, are commented out to start.
+Axios використовується для виконання HTTP-запитів до серверної частини.
 
-**TanStack Table Devtools** Documentation is, at the time of writing this, non-existent. Having said that, usage is similar to the other TanStack devtools. A utility component restricting the devtools to development builds has been provided. The difference in comparison to the other TanStack devtools is the lack of floating mode. Instead, the Devtools are rendered as a component within the actual TanStack Table you define. An additional caveat being that the DevTools component (built-in and provided utility alike) require a table prop from the `useReactTable()` hook. In other words, if you have multiple tables, each table must have its own Devtools component. Check the simplified code below.
+У проєкті створено окремий API-клієнт:
 
+`src/lib/axios.ts`
+
+Він містить:
+
+- Базову адресу REST API.
+- Налаштування заголовків.
+- Request interceptor для додавання JWT.
+- Response interceptor для обробки помилок.
+
+Адреса серверної частини визначається змінною середовища:
+
+`VITE_API_URL`
+
+Префікс `/v1` додається в конфігурації Axios.
+
+### 3.8. Zustand
+
+Zustand використовується для керування станом авторизації.
+
+У проєкті реалізовано окреме сховище:
+
+`src/store/authStore.ts`
+
+Сховище містить:
+
+- JWT користувача.
+- Функцію збереження токена.
+- Функцію виходу із системи.
+
+Для збереження стану між перезавантаженнями сторінки використовується middleware `persist`.
+
+У навчальному застосунку токен зберігається в локальному сховищі браузера. Такий спосіб має ризики, пов'язані з XSS, тому для виробничих систем необхідно додатково оцінювати модель безпеки.
+
+### 3.9. React Hook Form та Zod
+
+React Hook Form використовується для керування формами.
+
+Zod забезпечує перевірку введених значень відповідно до визначених схем.
+
+Ці бібліотеки застосовуються для:
+
+- Форми авторизації.
+- Створення працівника.
+- Редагування працівника.
+- Створення місця зберігання.
+- Редагування місця зберігання.
+
+Під час введення некоректних даних користувач отримує відповідне повідомлення про помилку.
+
+### 3.10. Tailwind CSS
+
+Tailwind CSS використовується для стилізації інтерфейсу.
+
+За його допомогою реалізовано:
+
+- Бічне навігаційне меню.
+- Таблиці з даними.
+- Форми введення.
+- Кнопки керування.
+- Повідомлення про помилки.
+- Індикатори завантаження.
+- Основний макет застосунку.
+
+---
+
+## 4. Архітектура клієнтського застосунку
+
+### 4.1. Загальна архітектура
+
+Клієнтський застосунок побудовано на основі компонентного підходу React.
+
+Для розділення відповідальності використовуються окремі модулі маршрутизації, сторінок, роботи з API та керування станом.
+
+Загальна архітектура системи:
+
+```mermaid
+flowchart TD
+    A["Користувач"] --> B["React UI"]
+
+    B --> C["TanStack Router"]
+
+    C --> D["Сторінки застосунку"]
+
+    D --> E["React Hook Form + Zod"]
+
+    D --> F["TanStack Query"]
+
+    F --> G["Axios API Client"]
+
+    G -->|"HTTP / JSON"| H["Express REST API"]
+
+    H --> I["TypeORM"]
+
+    I --> J[("PostgreSQL")]
+
+    K["Zustand Auth Store"] --> G
+
+    D --> K
 ```
-function Table(): FunctionComponent {
-  /* some code */
 
-  const table = useReactTable({
-    data,
-    columns,
-    getCoreRowModel: getCoreRowModel(),
-  });
+**Рисунок 1. Загальна архітектура клієнт-серверного застосунку**
 
-  return (
-    <>
-      {/* table code */}
-      <TanStackTableDevelopmentTools table={table} />
-    </>
-  )
+Схема демонструє основні компоненти та їхню взаємодію.
+
+### 4.2. Розділення відповідальності
+
+Архітектура фронтенду передбачає розділення програмного коду за функціональним призначенням.
+
+**Маршрути**
+
+Визначають доступні сторінки та правила навігації.
+
+**Сторінки**
+
+Відповідають за відображення інтерфейсу та взаємодію з користувачем.
+
+**API-модулі**
+
+Містять функції й хуки для виконання HTTP-запитів.
+
+**Сховище авторизації**
+
+Забезпечує збереження JWT та керування станом входу користувача.
+
+**Форми**
+
+Відповідають за введення, перевірку та надсилання даних.
+
+Такий підхід дозволяє уникнути надмірного поєднання різних функцій в одному компоненті.
+
+### 4.3. Послідовність виконання HTTP-запиту
+
+Під час отримання даних із серверної частини виконується така послідовність:
+
+1. Користувач відкриває відповідну сторінку.
+2. React відображає компонент сторінки.
+3. TanStack Query викликає функцію отримання даних.
+4. Axios формує HTTP-запит.
+5. За наявності JWT request interceptor додає заголовок авторизації.
+6. Запит надсилається до Express REST API.
+7. Сервер обробляє запит і повертає JSON.
+8. TanStack Query зберігає отримані дані в кеші.
+9. React відображає результат у користувацькому інтерфейсі.
+
+### 4.4. Послідовність CRUD-операції
+
+Під час створення або редагування запису:
+
+1. Користувач заповнює форму.
+2. React Hook Form отримує введені значення.
+3. Zod перевіряє їхню коректність.
+4. TanStack Query запускає відповідну мутацію.
+5. Axios надсилає HTTP-запит.
+6. Сервер виконує операцію з базою даних.
+7. Клієнт отримує результат.
+8. За успішного виконання оновлюється кеш відповідних даних.
+9. Інтерфейс відображає актуальну інформацію.
+
+### 4.5. Переваги обраної архітектури
+
+Реалізований підхід забезпечує:
+
+- Модульність програмного коду.
+- Розділення логіки інтерфейсу та роботи з API.
+- Повторне використання компонентів.
+- Централізоване керування авторизацією.
+- Кешування серверних даних.
+- Зручну маршрутизацію.
+- Можливість подальшого розширення функціональності.
+
+---
+
+
+Адреса API налаштовується через змінну середовища `VITE_API_URL`.
+
+---
+
+## 5. Структура проєкту
+
+### 5.1. Організація вихідного коду
+
+Клієнтська частина інформаційної системи має модульну структуру.
+
+Програмний код розділено на окремі каталоги відповідно до функціонального призначення компонентів.
+
+Основна структура застосунку:
+
+```text
+KPZ_FRONTEND/
+│
+├── src/
+│   ├── components/
+│   │   └── RootLayout.tsx
+│   │
+│   ├── features/
+│   │   ├── auth/
+│   │   │   └── api.ts
+│   │   ├── employees/
+│   │   │   └── api.ts
+│   │   └── storage-locations/
+│   │       └── api.ts
+│   │
+│   ├── lib/
+│   │   └── axios.ts
+│   │
+│   ├── pages/
+│   │   ├── Home.tsx
+│   │   ├── LoginPage.tsx
+│   │   ├── EmployeesPage.tsx
+│   │   ├── NewEmployeePage.tsx
+│   │   ├── EditEmployeePage.tsx
+│   │   ├── StorageLocationsPage.tsx
+│   │   ├── NewStorageLocationPage.tsx
+│   │   └── EditStorageLocationPage.tsx
+│   │
+│   ├── routes/
+│   │   ├── __root.tsx
+│   │   ├── index.ts
+│   │   ├── login.tsx
+│   │   ├── employees.tsx
+│   │   ├── employees.index.tsx
+│   │   ├── employees.new.tsx
+│   │   ├── employees.$employeeId.tsx
+│   │   ├── storage-locations.tsx
+│   │   ├── storage-locations.index.tsx
+│   │   ├── storage-locations.new.tsx
+│   │   └── storage-locations.$locationId.tsx
+│   │
+│   ├── store/
+│   │   └── authStore.ts
+│   │
+│   └── routeTree.gen.ts
+│
+├── public/
+├── e2e/
+├── package.json
+├── pnpm-lock.yaml
+├── vite.config.ts
+├── tsconfig.json
+├── eslint.config.js
+└── README.md
+```
+
+Наведена структура містить основні каталоги та файли, що використовуються в реалізованій системі.
+
+### 5.2. Демонстрація структури проєкту
+
+На рисунку 2 наведено структуру каталогу `src`, отриману за допомогою PowerShell.
+
+docs/images/frontend-structure.png
+
+**Рисунок 2. Структура вихідного коду React-застосунку**
+
+---
+
+## 6. Призначення основних компонентів
+
+### 6.1. Каталог components
+
+Каталог `src/components/` містить спільні компоненти користувацького інтерфейсу.
+
+У межах проєкту реалізовано компонент:
+
+`RootLayout.tsx`
+
+Він відповідає за загальний макет застосунку.
+
+Компонент містить:
+
+- Бічне меню навігації.
+- Назву інформаційної системи.
+- Посилання на основні розділи.
+- Кнопку входу або виходу.
+- Область відображення поточної сторінки.
+
+Для відображення вкладених маршрутів використовується компонент `Outlet` із TanStack Router.
+
+### 6.2. Каталог features
+
+Каталог `src/features/` використовується для організації логіки взаємодії з REST API.
+
+У проєкті реалізовано три основні модулі:
+
+| Модуль | Призначення |
+|---|---|
+| auth | Авторизація користувачів |
+| employees | CRUD-операції з працівниками |
+| storage-locations | CRUD-операції з місцями зберігання |
+
+Кожен модуль містить файл `api.ts`.
+
+У цих файлах визначено функції виконання HTTP-запитів та відповідні хуки TanStack Query.
+
+### 6.3. Каталог lib
+
+Каталог `src/lib/` містить спільні допоміжні модулі.
+
+У проєкті реалізовано файл:
+
+`axios.ts`
+
+Він створює та налаштовує HTTP-клієнт Axios.
+
+Основні функції:
+
+- Визначення базової адреси API.
+- Налаштування HTTP-заголовків.
+- Автоматичне додавання JWT до запитів.
+- Централізована обробка помилок HTTP-запитів.
+
+### 6.4. Каталог pages
+
+Каталог `src/pages/` містить компоненти сторінок користувацького інтерфейсу.
+
+| Компонент | Призначення |
+|---|---|
+| Home.tsx | Головна сторінка |
+| LoginPage.tsx | Авторизація користувача |
+| EmployeesPage.tsx | Список працівників |
+| NewEmployeePage.tsx | Створення працівника |
+| EditEmployeePage.tsx | Редагування працівника |
+| StorageLocationsPage.tsx | Список місць зберігання |
+| NewStorageLocationPage.tsx | Створення місця зберігання |
+| EditStorageLocationPage.tsx | Редагування місця зберігання |
+
+Виділення сторінок в окремий каталог дозволяє відокремити компоненти інтерфейсу від конфігурації маршрутизації.
+
+### 6.5. Каталог routes
+
+Каталог `src/routes/` містить файли маршрутизації TanStack Router.
+
+У проєкті використовується файлова маршрутизація.
+
+Кожен файл визначає відповідний маршрут застосунку.
+
+Наприклад:
+
+- `employees.index.tsx` визначає сторінку списку працівників.
+- `employees.new.tsx` визначає сторінку створення працівника.
+- `employees.$employeeId.tsx` визначає сторінку редагування працівника.
+
+Аналогічна структура використовується для місць зберігання.
+
+Батьківські маршрути `employees.tsx` і `storage-locations.tsx` містять перевірку наявності JWT перед відкриттям відповідних сторінок.
+
+### 6.6. Каталог store
+
+Каталог `src/store/` використовується для керування спільним станом застосунку.
+
+У проєкті реалізовано:
+
+`authStore.ts`
+
+Сховище створене за допомогою Zustand.
+
+Воно містить:
+
+- Поточний JWT.
+- Функцію збереження токена.
+- Функцію виходу із системи.
+
+Для збереження стану авторизації між перезавантаженнями сторінки використовується Zustand Persist.
+
+### 6.7. Файл routeTree.gen.ts
+
+Файл `src/routeTree.gen.ts` генерується інструментами TanStack Router.
+
+Він містить інформацію про дерево маршрутів застосунку.
+
+Цей файл використовується для забезпечення типізованої маршрутизації.
+
+Ручне редагування згенерованого файлу не рекомендується.
+
+### 6.8. Конфігураційні файли
+
+У кореневому каталозі розміщено основні конфігураційні файли.
+
+| Файл | Призначення |
+|---|---|
+| package.json | Залежності та команди проєкту |
+| pnpm-lock.yaml | Фіксація версій залежностей |
+| vite.config.ts | Конфігурація Vite |
+| tsconfig.json | Налаштування TypeScript |
+| eslint.config.js | Налаштування ESLint |
+| README.md | Документація проєкту |
+
+---
+
+## 7. Користувацький інтерфейс
+
+### 7.1. Загальна характеристика
+
+Для інформаційної системи обліку майна та персоналу розроблено вебінтерфейс із використанням React, TypeScript і Tailwind CSS.
+
+Інтерфейс забезпечує доступ до основних функцій системи через браузер.
+
+Під час розробки особливу увагу приділено:
+
+- Зручності навігації.
+- Логічному розташуванню елементів.
+- Зрозумілому представленню інформації.
+- Відображенню результатів виконання операцій.
+- Обробці помилок.
+- Єдиному оформленню сторінок.
+
+Основні сторінки використовують спільний макет, що забезпечує візуальну узгодженість застосунку.
+
+### 7.2. Головний макет застосунку
+
+Для організації інтерфейсу створено компонент:
+
+`src/components/RootLayout.tsx`
+
+Він відповідає за загальну структуру сторінок.
+
+Макет складається з таких елементів:
+
+1. Бічна панель навігації.
+2. Назва системи.
+3. Основна область відображення інформації.
+4. Заголовок поточного інтерфейсу.
+5. Кнопка входу або виходу із системи.
+
+Для відображення вмісту поточної сторінки використовується компонент `Outlet` із TanStack Router.
+
+Це дозволяє змінювати вміст основної області без необхідності створювати окремий макет для кожної сторінки.
+
+### 7.3. Бічне меню навігації
+
+Бічне меню містить посилання на основні розділи системи:
+
+- Головна.
+- Працівники.
+- Місця зберігання.
+
+Додатково відображається кнопка авторизації.
+
+Якщо користувач не авторизований, доступна кнопка «Увійти».
+
+Якщо користувач авторизований, відображається кнопка «Вийти».
+
+Натискання відповідного пункту меню виконує перехід до потрібного маршруту.
+
+### 7.4. Головна сторінка
+
+Головна сторінка доступна за маршрутом:
+
+`/`
+
+Вона є початковою сторінкою вебзастосунку.
+
+Для її реалізації використовується компонент:
+
+`src/pages/Home.tsx`
+
+Головна сторінка відображається всередині спільного макета застосунку.
+
+На рисунку 3 наведено загальний вигляд інтерфейсу.
+
+![Головна сторінка інформаційної системи](docs/images/frontend-home.png)
+
+**Рисунок 3. Головна сторінка інформаційної системи**
+
+### 7.5. Стилізація інтерфейсу
+
+Для оформлення сторінок використовується Tailwind CSS.
+
+Основні елементи інтерфейсу оформлено за допомогою CSS-класів, що визначають:
+
+- Кольори фону та тексту.
+- Відступи між елементами.
+- Розміри компонентів.
+- Заокруглення кутів.
+- Тіні блоків.
+- Стилі кнопок.
+- Стани наведення.
+- Відображення таблиць і форм.
+
+Використання спільного підходу до стилізації забезпечує узгоджений вигляд сторінок.
+
+---
+
+## 8. Маршрутизація застосунку
+
+### 8.1. Використання TanStack Router
+
+Для організації навігації використовується TanStack Router.
+
+У проєкті реалізовано файлову маршрутизацію.
+
+Конфігурація маршрутів розміщується в каталозі:
+
+`src/routes/`
+
+Кожен файл визначає відповідний маршрут застосунку.
+
+### 8.2. Основні маршрути
+
+| Маршрут | Призначення |
+|---|---|
+| `/` | Головна сторінка |
+| `/login` | Авторизація |
+| `/employees` | Список працівників |
+| `/employees/new` | Створення працівника |
+| `/employees/:employeeId` | Редагування працівника |
+| `/storage-locations` | Список місць зберігання |
+| `/storage-locations/new` | Створення місця зберігання |
+| `/storage-locations/:locationId` | Редагування місця зберігання |
+
+У файловій структурі TanStack Router динамічні параметри позначаються символом `$`.
+
+Наприклад:
+
+`employees.$employeeId.tsx`
+
+Цей маршрут використовується для відкриття сторінки редагування конкретного працівника.
+
+### 8.3. Вкладені маршрути
+
+Для групування сторінок використовуються батьківські маршрути.
+
+Маршрут:
+
+`employees.tsx`
+
+є батьківським для:
+
+- Списку працівників.
+- Створення працівника.
+- Редагування працівника.
+
+Аналогічно:
+
+`storage-locations.tsx`
+
+об'єднує сторінки керування місцями зберігання.
+
+Такий підхід дозволяє централізовано визначати спільну логіку для відповідних груп маршрутів.
+
+### 8.4. Захист маршрутів
+
+Для перевірки доступу використовується механізм `beforeLoad`.
+
+Перед відкриттям захищеної сторінки застосунок перевіряє наявність JWT у Zustand Store.
+
+Якщо токен відсутній, користувач перенаправляється на:
+
+`/login`
+
+Перевірка застосовується до сторінок працівників і місць зберігання.
+
+Цей механізм обмежує навігацію на рівні клієнтського застосунку.
+
+Водночас наявність JWT у браузері не гарантує його дійсності. Перевірка прав доступу до даних повинна виконуватися серверною частиною.
+
+### 8.5. Демонстрація навігації
+
+На рисунку 4 показано інтерфейс системи після переходу до розділу працівників.
+
+![Сторінка працівників із навігаційним меню](docs/images/frontend-navigation.png)
+
+**Рисунок 4. Навігація між розділами React-застосунку**
+
+---
+
+## 9. Реалізація CRUD-операцій для працівників
+
+### 9.1. Загальна інформація
+
+У клієнтському застосунку реалізовано повний набір CRUD-операцій для керування інформацією про працівників.
+
+CRUD включає чотири основні операції:
+
+| Операція | HTTP-метод | Призначення |
+|---|---|---|
+| Create | POST | Створення нового працівника |
+| Read | GET | Отримання інформації про працівників |
+| Update | PATCH | Оновлення даних працівника |
+| Delete | DELETE | Видалення працівника |
+
+Для взаємодії із серверною частиною використовується REST API.
+
+Базовий маршрут:
+
+`/v1/employees`
+
+Логіка виконання HTTP-запитів реалізована у файлі:
+
+`src/features/employees/api.ts`
+
+Для роботи із серверними даними використовуються TanStack Query та Axios.
+
+---
+
+### 9.2. Перегляд списку працівників
+
+Для відображення списку працівників реалізовано компонент:
+
+`src/pages/EmployeesPage.tsx`
+
+Сторінка доступна за маршрутом:
+
+`/employees`
+
+Під час відкриття сторінки виконується GET-запит:
+
+```http
+GET /v1/employees
+```
+
+Для отримання даних використовується хук:
+
+`useEmployees()`
+
+Отримана інформація відображається у вигляді таблиці.
+
+Таблиця містить такі стовпці:
+
+- ID працівника.
+- Повне ім'я.
+- Звання.
+- Посада.
+- Доступні дії.
+
+Для кожного запису передбачено кнопки редагування та видалення.
+
+Під час завантаження даних відображається відповідне повідомлення.
+
+У разі помилки HTTP-запиту користувач отримує повідомлення про неможливість завантаження інформації.
+
+На рисунку 5 наведено сторінку перегляду працівників.
+
+![Список працівників](docs/images/employees-list.png)
+
+**Рисунок 5. Сторінка перегляду списку працівників**
+
+---
+
+### 9.3. Створення нового працівника
+
+Для створення працівника реалізовано компонент:
+
+`src/pages/NewEmployeePage.tsx`
+
+Сторінка доступна за маршрутом:
+
+`/employees/new`
+
+Користувач відкриває форму натисканням кнопки «Додати працівника».
+
+Форма містить три основні поля:
+
+| Поле | Призначення |
+|---|---|
+| fullName | Повне ім'я працівника |
+| rank | Звання |
+| position | Посада |
+
+Для керування формою використовується React Hook Form.
+
+Перевірка введених значень виконується за допомогою Zod.
+
+Основні правила валідації:
+
+- Повне ім'я повинно містити щонайменше 3 символи.
+- Звання повинно містити щонайменше 2 символи.
+- Посада повинна містити щонайменше 2 символи.
+
+Після успішної перевірки даних виконується HTTP-запит:
+
+```http
+POST /v1/employees
+```
+
+Приклад JSON-тіла запиту:
+
+```json
+{
+  "fullName": "Тестовий Працівник",
+  "rank": "Сержант",
+  "position": "Комірник"
 }
 ```
 
-**React Hook Form DevTools** icon can be recognized in the top right corner of the page by the pink React Hook Form clipboard logo. A utility component has also provided. Like the TanStack Table Devtools component above, a prop must be passed from a specific hook. In this case, it is the control prop from the `useForm()` hook. Similar to TanStack Table, use of React Hook Form DevTools requires the component be added to each unique form. More information can be found in the [React Hook Form DevTools documentation](https://react-hook-form.com/dev-tools).
+Для створення запису використовується хук:
 
-To reiterate, if you wish to restrict the Devtools to development builds use the provided components found at `src/components/utils/development-tools` instead of the built-in components from their respective modules.
+`useCreateEmployee()`
 
-### Built-in Devtools:
+Після успішного виконання операції відповідний кеш TanStack Query оновлюється, а користувач отримує повідомлення про створення працівника.
 
-- Zustand
+У разі помилки відображається повідомлення про невдале виконання операції.
 
-**Zustand** provides a built-in [devtools middleware](https://github.com/pmndrs/zustand#redux-devtools) for use with [Redux DevTools](https://github.com/reduxjs/redux-devtools#redux-devtools).
+На рисунку 6 наведено форму створення працівника.
 
-## Installed Packages
+![Форма створення працівника](docs/images/employees-create.png)
 
-A simplified list can be found in the [Overview](#overview) section.
+**Рисунок 6. Форма створення нового працівника**
 
-### Base
+---
 
-- [TypeScript](https://www.typescriptlang.org)
-- [Vite](https://vitejs.dev)
-- [React](https://react.dev)
+### 9.4. Редагування працівника
 
-### Routing
+Для редагування інформації реалізовано компонент:
 
-- [TanStack Router](https://tanstack.com/router/v1)
+`src/pages/EditEmployeePage.tsx`
 
-### Linting & Formatting
+Маршрут сторінки:
 
-- [ESLint](https://eslint.org)
-  - [typescript-eslint](https://typescript-eslint.io)
-  - [eslint-config-prettier](https://github.com/prettier/eslint-config-prettier#readme)
-  - [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react#readme)
-  - [eslint-plugin-react-hooks](https://www.npmjs.com/package/eslint-plugin-react-hooks)
-  - [eslint-plugin-react-refresh](https://github.com/ArnaudBarre/eslint-plugin-react-refresh)
-  - [eslint-plugin-unicorn](https://github.com/sindresorhus/eslint-plugin-unicorn#readme)
-  - [eslint-plugin-storybook](https://github.com/storybookjs/eslint-plugin-storybook#readme)
-- [Prettier](https://prettier.io)
+`/employees/:employeeId`
 
-### State Management
+Параметр `employeeId` визначає ідентифікатор працівника, дані якого необхідно змінити.
 
-- [TanStack Query (React Query)](https://tanstack.com/query/latest)
-- [Zustand](https://zustand-demo.pmnd.rs)
+Після відкриття сторінки виконується запит:
 
-### UI
+```http
+GET /v1/employees/:id
+```
 
-- [Tailwind CSS](https://tailwindcss.com)
-- [HeadlessUI](https://headlessui.com)
-- [heroicons](https://heroicons.com)
-- [TanStack Table](https://tanstack.com/table/v8)
-- [Storybook](https://storybook.js.org)
+Для отримання інформації використовується хук:
 
-### Forms
+`useEmployee(id)`
 
-- [React Hook Form](https://react-hook-form.com)
-- [Zod](https://zod.dev)
+Отримані дані автоматично заповнюють відповідні поля форми за допомогою методу `reset` із React Hook Form.
 
-### Data Visualization
+Користувач може змінити:
 
-- [Nivo](https://nivo.rocks)
-  - [Line](https://nivo.rocks/line/)
-  - [Bar](https://nivo.rocks/bar/)
-  - [Pie](https://nivo.rocks/pie/)
+- Повне ім'я.
+- Звання.
+- Посаду.
 
-### Testing
+Після натискання кнопки «Зберегти зміни» виконується запит:
 
-- [Vitest](https://vitest.dev)
-- [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/)
-- [Playwright](https://playwright.dev)
+```http
+PATCH /v1/employees/:id
+```
 
-### Development Tools
+Для оновлення використовується хук:
 
-- [TanStack Query Devtools](https://tanstack.com/query/latest/docs/react/devtools?from=reactQueryV3&original=https%3A%2F%2Ftanstack.com%2Fquery%2Fv3%2Fdocs%2Fdevtools)
-- [TanStack Router Devtools](https://tanstack.com/router/v1/docs/devtools)
-- [TanStack Table Devtools](https://www.npmjs.com/package/@tanstack/react-table-devtools)
-- [React Hook Form Devtools](https://react-hook-form.com/dev-tools)
+`useUpdateEmployee()`
 
-### Git
+Після успішного збереження змін користувач перенаправляється до списку працівників.
 
-- [Husky](https://github.com/typicode/husky#readme)
-- [Commitizen](https://github.com/commitizen/cz-cli#readme)
-- [Commitlint](https://github.com/conventional-changelog/commitlint#readme)
+Для підтримання актуальності інформації використовується оновлення кешу TanStack Query.
 
-### Other
+На рисунку 7 наведено форму редагування працівника.
 
-- [i18next-browser-languageDetector](https://github.com/i18next/i18next-browser-languageDetector)
-- [i18next](https://www.i18next.com/)
-- [react-i18next](https://react.i18next.com/)
-- [ts-reset](https://github.com/total-typescript/ts-reset#readme)
-- [Faker](https://fakerjs.dev/)
-- [Dayjs](https://day.js.org/en/)
+![Форма редагування працівника](docs/images/employees-edit.png)
+
+**Рисунок 7. Редагування інформації про працівника**
+
+---
+
+### 9.5. Видалення працівника
+
+Видалення працівника виконується безпосередньо зі сторінки списку.
+
+Для кожного запису передбачено кнопку «Видалити».
+
+Перед виконанням операції відображається діалогове вікно підтвердження.
+
+Це дозволяє зменшити ризик випадкового видалення запису.
+
+Після підтвердження виконується HTTP-запит:
+
+```http
+DELETE /v1/employees/:id
+```
+
+Для видалення використовується хук:
+
+`useDeleteEmployee()`
+
+Після успішного видалення кеш списку працівників інвалідується.
+
+TanStack Query забезпечує повторне отримання актуальної інформації.
+
+Якщо сервер повертає помилку, користувач отримує повідомлення про невдале видалення.
+
+---
+
+### 9.6. Керування серверними даними
+
+Для реалізації CRUD-операцій використовується TanStack Query.
+
+У модулі працівників реалізовано такі хуки:
+
+| Хук | Призначення |
+|---|---|
+| useEmployees | Отримання списку працівників |
+| useEmployee | Отримання працівника за ID |
+| useCreateEmployee | Створення працівника |
+| useUpdateEmployee | Оновлення працівника |
+| useDeleteEmployee | Видалення працівника |
+
+Для операцій отримання інформації використовується `useQuery`.
+
+Для операцій створення, оновлення та видалення використовується `useMutation`.
+
+Після успішного виконання операцій зміни даних застосовується `invalidateQueries`.
+
+Це забезпечує актуальність інформації, що відображається користувачу.
+
+---
+
+### 9.7. Обробка помилок
+
+Під час роботи з працівниками передбачено обробку різних станів застосунку.
+
+**Завантаження даних**
+
+Під час виконання запиту користувач бачить повідомлення про завантаження.
+
+**Помилка отримання інформації**
+
+Якщо сервер недоступний або запит завершується помилкою, відображається повідомлення про неможливість завантаження даних.
+
+**Помилка створення**
+
+Якщо сервер не може створити працівника, користувач отримує повідомлення про помилку.
+
+**Помилка редагування**
+
+Якщо оновлення запису завершується невдало, форма відображає відповідне повідомлення.
+
+**Помилка видалення**
+
+Якщо сервер відхиляє операцію видалення, користувач отримує повідомлення про помилку.
+
+**Помилки валідації**
+
+Якщо користувач вводить некоректні значення, форма відображає повідомлення відповідно до правил Zod.
+
+---
+
+### 9.8. Результати перевірки CRUD
+
+Під час ручного тестування перевірено:
+
+1. Завантаження списку працівників.
+2. Створення нового працівника.
+3. Перегляд інформації про створений запис.
+4. Редагування даних.
+5. Збереження змін після оновлення сторінки.
+6. Видалення тестового працівника.
+
+Усі зазначені сценарії пройдено успішно.
+
+Таким чином, реалізований інтерфейс забезпечує повний цикл керування інформацією про працівників через REST API.
+
+---
+
+## 10. Реалізація CRUD-операцій для місць зберігання
+
+### 10.1. Загальна інформація
+
+У клієнтському застосунку реалізовано окремий модуль для керування місцями зберігання майна.
+
+Модуль забезпечує виконання повного набору CRUD-операцій через REST API серверної частини.
+
+Основні можливості:
+
+- Отримання списку місць зберігання.
+- Створення нового місця зберігання.
+- Перегляд інформації про відповідального працівника.
+- Редагування назви місця зберігання.
+- Зміна відповідального працівника.
+- Видалення записів.
+- Відображення повідомлень про помилки.
+
+Для взаємодії з API використовується модуль:
+
+`src/features/storage-locations/api.ts`
+
+Основний серверний маршрут:
+
+`/v1/storage-locations`
+
+### 10.2. Перегляд списку місць зберігання
+
+Для відображення інформації реалізовано компонент:
+
+`src/pages/StorageLocationsPage.tsx`
+
+Сторінка доступна за маршрутом:
+
+`/storage-locations`
+
+Під час відкриття сторінки виконується HTTP-запит:
+
+```http
+GET /v1/storage-locations
+```
+
+Для отримання інформації використовується хук:
+
+`useStorageLocations()`
+
+Отримані дані відображаються у вигляді таблиці.
+
+| Стовпець | Призначення |
+|---|---|
+| ID | Ідентифікатор місця зберігання |
+| Назва | Назва складу |
+| Відповідальний | Повне ім'я працівника |
+| Звання | Звання відповідального |
+| Посада | Посада відповідального |
+| Дії | Редагування та видалення |
+
+Інформація про відповідального працівника надходить із серверної частини разом із даними місця зберігання.
+
+Якщо інформація про працівника відсутня, інтерфейс відображає відповідне текстове повідомлення.
+
+На рисунку 8 наведено сторінку перегляду місць зберігання.
+
+![Список місць зберігання](docs/images/storage-list.png)
+
+**Рисунок 8. Сторінка перегляду місць зберігання**
+
+---
+
+### 10.3. Створення місця зберігання
+
+Для створення нового запису реалізовано компонент:
+
+`src/pages/NewStorageLocationPage.tsx`
+
+Сторінка доступна за маршрутом:
+
+`/storage-locations/new`
+
+Форма створення містить два основні поля:
+
+| Поле | Призначення |
+|---|---|
+| name | Назва місця зберігання |
+| employeeId | Ідентифікатор відповідального працівника |
+
+Назва вводиться користувачем у текстове поле.
+
+Відповідальний працівник вибирається з випадного списку.
+
+Список працівників завантажується із серверної частини за допомогою хука:
+
+`useEmployees()`
+
+Це дозволяє вибирати відповідального серед працівників, які вже існують у базі даних.
+
+Для керування формою використовується React Hook Form.
+
+Перевірка введених значень виконується за допомогою Zod.
+
+Основні правила валідації:
+
+1. Назва місця зберігання повинна містити щонайменше два символи.
+2. Ідентифікатор працівника повинен бути додатним цілим числом.
+3. Користувач повинен вибрати відповідального працівника.
+
+Після успішної перевірки виконується HTTP-запит:
+
+```http
+POST /v1/storage-locations
+```
+
+Приклад JSON-тіла запиту:
+
+```json
+{
+  "name": "Тестовий склад №5",
+  "employeeId": 1
+}
+```
+
+Ідентифікатор `employeeId` повинен відповідати наявному працівнику.
+
+Для створення запису використовується хук:
+
+`useCreateStorageLocation()`
+
+Після успішного створення користувач перенаправляється до списку місць зберігання.
+
+На рисунку 9 наведено форму створення нового запису.
+
+![Створення місця зберігання](docs/images/storage-create.png)
+
+**Рисунок 9. Форма створення місця зберігання**
+
+---
+
+### 10.4. Редагування місця зберігання
+
+Для редагування реалізовано компонент:
+
+`src/pages/EditStorageLocationPage.tsx`
+
+Сторінка доступна за маршрутом:
+
+`/storage-locations/:locationId`
+
+Параметр `locationId` визначає ідентифікатор запису.
+
+Під час відкриття сторінки виконується запит:
+
+```http
+GET /v1/storage-locations/:id
+```
+
+Для отримання інформації використовується хук:
+
+`useStorageLocation(id)`
+
+Отримані дані автоматично заповнюють форму за допомогою методу `reset` із React Hook Form.
+
+Користувач може:
+
+- Змінити назву місця зберігання.
+- Призначити іншого відповідального працівника.
+
+Для вибору відповідального використовується список працівників, отриманий із серверного API.
+
+Після натискання кнопки «Зберегти зміни» виконується запит:
+
+```http
+PATCH /v1/storage-locations/:id
+```
+
+Приклад JSON-тіла:
+
+```json
+{
+  "name": "Оновлений тестовий склад",
+  "employeeId": 1
+}
+```
+
+Для оновлення використовується хук:
+
+`useUpdateStorageLocation()`
+
+Після успішного збереження користувач перенаправляється до списку місць зберігання.
+
+На рисунку 10 наведено форму редагування.
+
+![Редагування місця зберігання](docs/images/storage-edit.png)
+
+**Рисунок 10. Форма редагування місця зберігання**
+
+---
+
+### 10.5. Видалення місця зберігання
+
+Видалення запису виконується зі сторінки списку.
+
+Для кожного місця зберігання передбачено кнопку «Видалити».
+
+Перед виконанням операції відображається діалогове вікно підтвердження.
+
+Якщо користувач підтверджує дію, виконується HTTP-запит:
+
+```http
+DELETE /v1/storage-locations/:id
+```
+
+Для виконання операції використовується хук:
+
+`useDeleteStorageLocation()`
+
+Після успішного видалення TanStack Query інвалідує кеш списку місць зберігання.
+
+Це дозволяє відобразити актуальні дані без ручного перезавантаження сторінки.
+
+Якщо сервер повертає помилку, користувач отримує відповідне повідомлення.
+
+---
+
+### 10.6. Зв'язок із працівниками
+
+Важливою особливістю модуля є можливість призначення відповідального працівника.
+
+У базі даних між сутностями `Employee` та `StorageLocation` реалізовано зв'язок один-до-багатьох.
+
+Це означає, що один працівник може відповідати за декілька місць зберігання.
+
+На стороні клієнтського застосунку зв'язок реалізовано через поле:
+
+`employeeId`
+
+Під час створення або редагування місця зберігання користувач вибирає працівника зі списку.
+
+Після збереження сервер повертає інформацію про пов'язаного працівника.
+
+Це дозволяє відображати в таблиці:
+
+- Повне ім'я.
+- Звання.
+- Посаду.
+
+Таким чином, користувач може швидко визначити відповідальну особу для кожного місця зберігання.
+
+---
+
+### 10.7. Керування серверними даними
+
+Для виконання CRUD-операцій використовується TanStack Query.
+
+У модулі реалізовано такі хуки:
+
+| Хук | Призначення |
+|---|---|
+| useStorageLocations | Отримання списку місць зберігання |
+| useStorageLocation | Отримання запису за ID |
+| useCreateStorageLocation | Створення запису |
+| useUpdateStorageLocation | Оновлення запису |
+| useDeleteStorageLocation | Видалення запису |
+
+Для отримання інформації використовується `useQuery`.
+
+Для створення, оновлення та видалення використовується `useMutation`.
+
+Після успішного виконання операцій зміни даних використовується `invalidateQueries`.
+
+Це забезпечує оновлення інформації в інтерфейсі.
+
+---
+
+### 10.8. Обробка помилок
+
+У модулі реалізовано обробку основних станів запитів.
+
+**Завантаження даних**
+
+Під час отримання інформації користувач бачить повідомлення про завантаження.
+
+**Помилка отримання даних**
+
+Якщо сервер недоступний або повертає помилку, відображається відповідне повідомлення.
+
+**Помилка створення**
+
+Якщо нове місце зберігання не вдалося створити, форма відображає повідомлення про помилку.
+
+**Помилка редагування**
+
+Якщо сервер не може оновити запис, користувач отримує повідомлення про невдале збереження.
+
+**Помилка видалення**
+
+Якщо операція видалення завершується помилкою, відповідне повідомлення відображається на сторінці списку.
+
+**Помилки валідації**
+
+Якщо введені значення не відповідають схемі Zod, користувач бачить повідомлення біля відповідного поля.
+
+---
+
+### 10.9. Результати перевірки CRUD
+
+Під час ручного тестування перевірено:
+
+1. Отримання списку місць зберігання.
+2. Створення нового місця зберігання.
+3. Призначення відповідального працівника.
+4. Перегляд створеного запису.
+5. Редагування назви.
+6. Зміну відповідального працівника.
+7. Збереження змін після оновлення сторінки.
+8. Видалення тестового запису.
+
+Основні CRUD-сценарії пройдено успішно.
+
+Реалізований модуль забезпечує повний цикл керування місцями зберігання та їхніми зв'язками з працівниками.
+
+---
+
+## 11. Реалізація авторизації користувачів
+
+### 11.1. Загальна інформація
+
+У клієнтському застосунку реалізовано механізм авторизації користувачів із використанням JSON Web Token (JWT).
+
+Авторизація забезпечує можливість входу до системи за допомогою email і пароля.
+
+Після успішного входу сервер повертає JWT, який клієнтський застосунок використовує для подальшої взаємодії з REST API.
+
+Для реалізації авторизації використовуються:
+
+- React для створення інтерфейсу.
+- React Hook Form для керування формою входу.
+- Zod для перевірки введених даних.
+- Axios для надсилання HTTP-запитів.
+- TanStack Query для виконання операції авторизації.
+- Zustand для керування станом авторизації.
+- TanStack Router для навігації та захисту маршрутів.
+
+### 11.2. Сторінка авторизації
+
+Для входу користувача створено компонент:
+
+`src/pages/LoginPage.tsx`
+
+Сторінка доступна за маршрутом:
+
+`/login`
+
+Форма авторизації містить два основні поля:
+
+| Поле | Призначення |
+|---|---|
+| email | Електронна адреса користувача |
+| password | Пароль користувача |
+
+Після заповнення форми користувач натискає кнопку «Увійти».
+
+Перед надсиланням запиту введені значення перевіряються за допомогою Zod.
+
+Для поля email перевіряється коректність формату електронної адреси.
+
+Для поля password перевіряється наявність введеного значення.
+
+На рисунку 11 наведено сторінку авторизації.
+
+![Сторінка авторизації](docs/images/frontend-login.png)
+
+**Рисунок 11. Форма авторизації користувача**
+
+---
+
+### 11.3. Функція показу та приховування пароля
+
+Для підвищення зручності використання форми реалізовано можливість показу та приховування введеного пароля.
+
+Біля поля пароля розташована кнопка:
+
+- «Показати».
+- «Приховати».
+
+Для керування станом використовується React Hook `useState`.
+
+Якщо пароль прихований, поле має тип:
+
+```tsx
+type="password"
+```
+
+Якщо користувач натискає кнопку «Показати», тип поля змінюється на:
+
+```tsx
+type="text"
+```
+
+Повторне натискання повертає прихований режим.
+
+Перемикання відбувається без перезавантаження сторінки та не змінює введене значення.
+
+---
+
+### 11.4. Виконання запиту авторизації
+
+Логіка взаємодії з API авторизації реалізована у файлі:
+
+`src/features/auth/api.ts`
+
+Для входу використовується HTTP-запит:
+
+```http
+POST /v1/auth/login
+```
+
+Приклад структури JSON-запиту:
+
+```json
+{
+  "email": "admin@admin.com",
+  "password": "<password>"
+}
+```
+
+Наведений пароль є умовним позначенням.
+
+Після успішної перевірки облікових даних сервер повертає JWT.
+
+Приклад структури відповіді:
+
+```json
+{
+  "message": "Token successfully created.",
+  "data": "Bearer <JWT_TOKEN>"
+}
+```
+
+Для виконання запиту використовується хук:
+
+`useLogin()`
+
+Він реалізований за допомогою `useMutation` із TanStack Query.
+
+Після успішної авторизації токен передається до Zustand Store.
+
+---
+
+## 12. Керування станом авторизації через Zustand
+
+### 12.1. Сховище авторизації
+
+Для централізованого керування станом авторизації створено файл:
+
+`src/store/authStore.ts`
+
+У ньому реалізовано Zustand Store.
+
+Сховище містить такі елементи:
+
+| Елемент | Призначення |
+|---|---|
+| token | Поточний JWT або null |
+| setToken | Збереження JWT |
+| logout | Видалення JWT зі стану |
+
+Після успішного входу застосунок викликає функцію `setToken`.
+
+Під час виходу використовується функція `logout`.
+
+### 12.2. Збереження авторизації
+
+Для збереження стану авторизації між перезавантаженнями сторінки використовується middleware `persist`.
+
+У навчальному застосунку стан зберігається в локальному сховищі браузера.
+
+Для цього використовується ключ:
+
+`auth-storage`
+
+Завдяки цьому після оновлення сторінки користувач не повинен повторно вводити облікові дані, якщо збережений токен залишається придатним для використання.
+
+Важливо зазначити, що наявність токена в локальному сховищі не гарантує його дійсності.
+
+### 12.3. Вихід із системи
+
+У спільному макеті застосунку реалізовано кнопку «Вийти».
+
+Після натискання кнопки:
+
+1. Викликається функція `logout`.
+2. JWT видаляється зі стану Zustand.
+3. Користувач перенаправляється на `/login`.
+4. У навігаційному меню знову відображається кнопка «Увійти».
+
+Таким чином, користувач може завершити поточну клієнтську сесію.
+
+---
+
+## 13. Автоматичне передавання JWT через Axios
+
+### 13.1. Налаштування API-клієнта
+
+Для виконання HTTP-запитів використовується окремий екземпляр Axios.
+
+Він налаштований у файлі:
+
+`src/lib/axios.ts`
+
+Базова адреса API визначається через змінну середовища:
+
+`VITE_API_URL`
+
+До неї додається префікс:
+
+`/v1`
+
+### 13.2. Request interceptor
+
+Для автоматичного передавання JWT використовується Axios Request Interceptor.
+
+Перед виконанням HTTP-запиту застосунок отримує токен зі сховища Zustand.
+
+Якщо токен існує, до запиту додається заголовок:
+
+```http
+Authorization: Bearer <JWT_TOKEN>
+```
+
+Це дозволяє централізовано керувати передаванням токена без необхідності вручну додавати його в кожному API-хуку.
+
+Якщо токен відсутній, заголовок авторизації не додається.
+
+### 13.3. Обробка помилок HTTP-запитів
+
+У конфігурації Axios також передбачено Response Interceptor.
+
+Він використовується для обробки помилок, які виникають під час виконання HTTP-запитів.
+
+Інформація про помилку може виводитися в консоль розробника.
+
+Після цього помилка передається далі, щоб відповідний компонент або TanStack Query могли обробити її.
+
+---
+
+## 14. Захист маршрутів
+
+### 14.1. Загальна інформація
+
+Для обмеження доступу до окремих сторінок використовується TanStack Router.
+
+У проєкті реалізовано перевірку наявності JWT перед завантаженням захищених маршрутів.
+
+Для цього використовується механізм:
+
+`beforeLoad`
+
+### 14.2. Захищені маршрути
+
+Перевірка авторизації застосовується до двох основних груп сторінок:
+
+**Працівники:**
+
+- `/employees`
+- `/employees/new`
+- `/employees/:employeeId`
+
+**Місця зберігання:**
+
+- `/storage-locations`
+- `/storage-locations/new`
+- `/storage-locations/:locationId`
+
+Захист реалізований у батьківських маршрутах:
+
+- `src/routes/employees.tsx`
+- `src/routes/storage-locations.tsx`
+
+### 14.3. Перенаправлення неавторизованого користувача
+
+Перед відкриттям захищеної сторінки застосунок перевіряє значення `token` у Zustand Store.
+
+Якщо токен відсутній, виконується перенаправлення:
+
+```text
+/login
+```
+
+Якщо токен існує, користувач може перейти до відповідної сторінки.
+
+Цей механізм забезпечує захист навігації на рівні клієнтського інтерфейсу.
+
+Остаточна перевірка дійсності JWT та прав доступу до даних повинна виконуватися сервером.
+
+### 14.4. Демонстрація захисту маршрутів
+
+На рисунку 12 показано результат спроби відкрити захищену сторінку без авторизації.
+
+![Перенаправлення на сторінку входу](docs/images/frontend-auth-redirect.png)
+
+**Рисунок 12. Перенаправлення неавторизованого користувача на сторінку входу**
+
+---
+
+## 15. Результати перевірки авторизації
+
+Під час ручного тестування перевірено такі сценарії:
+
+| № | Сценарій | Результат |
+|---|---|---|
+| 1 | Вхід із правильними обліковими даними | Успішно |
+| 2 | Вхід із неправильним паролем | Помилка авторизації відображається |
+| 3 | Збереження стану після оновлення сторінки | Успішно |
+| 4 | Вихід із системи | Успішно |
+| 5 | Відкриття захищеної сторінки без JWT | Перенаправлення на `/login` |
+| 6 | Повторний вхід після виходу | Успішно |
+| 7 | Показ та приховування пароля | Успішно |
+
+Результати перевірок підтвердили працездатність реалізованого механізму авторизації на рівні клієнтського застосунку.
+
+### 15.1. Зауваження щодо безпеки
+
+У навчальному проєкті JWT зберігається за допомогою Zustand Persist.
+
+Оскільки локальне сховище браузера доступне JavaScript-коду, такий спосіб зберігання потребує врахування ризиків XSS.
+
+Для виробничих систем доцільно розглядати додаткові механізми захисту, зокрема використання захищених HttpOnly cookies та серверну перевірку сесій.
+
+---
+
+## 16. Взаємодія з REST API
+
+### 16.1. Організація HTTP-запитів
+
+Клієнтський застосунок взаємодіє із серверною частиною через REST API.
+
+Для виконання HTTP-запитів використовується бібліотека Axios.
+
+У проєкті створено централізований HTTP-клієнт, розташований у файлі:
+
+`src/lib/axios.ts`
+
+Використання спільного API-клієнта дозволяє:
+
+- Централізовано налаштовувати адресу сервера.
+- Визначати стандартні HTTP-заголовки.
+- Автоматично передавати JWT.
+- Обробляти помилки HTTP-запитів.
+- Повторно використовувати налаштування в різних модулях.
+
+### 16.2. Налаштування базової адреси
+
+Адреса серверної частини визначається за допомогою змінної середовища:
+
+`VITE_API_URL`
+
+До зазначеної адреси додається префікс `/v1`.
+
+Приклад налаштування:
+
+```typescript
+const apiClient = axios.create({
+  baseURL: `${import.meta.env.VITE_API_URL}/v1`,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+```
+
+Для локального середовища використовується значення:
+
+```env
+VITE_API_URL=http://localhost:4000
+```
+
+Таким чином, запити надсилаються до REST API серверної частини.
+
+### 16.3. Обробка HTTP-відповідей
+
+Сервер повертає результати виконання операцій у форматі JSON.
+
+У клієнтському застосунку використовуються типізовані відповіді API.
+
+Приклад інтерфейсу:
+
+```typescript
+interface ApiResponse<T> {
+  data: T;
+}
+```
+
+Використання узагальненого типу дозволяє визначати структуру даних, які повертає сервер.
+
+Це спрощує роботу з TypeScript та зменшує кількість потенційних помилок типізації.
+
+---
+
+## 17. Керування серверними даними через TanStack Query
+
+### 17.1. Загальна інформація
+
+Для отримання, кешування та оновлення серверних даних використовується TanStack Query.
+
+Бібліотека дозволяє відокремити логіку HTTP-запитів від компонентів користувацького інтерфейсу.
+
+Основні можливості:
+
+1. Отримання даних із сервера.
+2. Кешування результатів запитів.
+3. Відстеження стану завантаження.
+4. Обробка помилок.
+5. Виконання операцій зміни даних.
+6. Інвалідація кешу після CRUD-операцій.
+7. Повторне отримання актуальної інформації.
+
+### 17.2. Використання useQuery
+
+Для отримання інформації із сервера застосовується хук `useQuery`.
+
+Наприклад, для завантаження списку працівників використовується хук:
+
+`useEmployees()`
+
+Приклад реалізації:
+
+```typescript
+export const useEmployees = (): UseQueryResult<
+  Array<Employee>,
+  Error
+> => {
+  return useQuery<Array<Employee>, Error>({
+    queryKey: ["employees"],
+    queryFn: getEmployees,
+  });
+};
+```
+
+У цьому прикладі:
+
+- `queryKey` визначає ключ кешування.
+- `queryFn` визначає функцію отримання даних.
+- `UseQueryResult` описує тип результату запиту.
+
+Після отримання відповіді дані стають доступними React-компоненту.
+
+### 17.3. Використання useMutation
+
+Для операцій створення, редагування та видалення застосовується `useMutation`.
+
+Мутації дозволяють виконувати HTTP-запити, які змінюють дані на сервері.
+
+У проєкті реалізовано окремі мутації для:
+
+- Створення працівника.
+- Оновлення працівника.
+- Видалення працівника.
+- Створення місця зберігання.
+- Оновлення місця зберігання.
+- Видалення місця зберігання.
+
+### 17.4. Інвалідація кешу
+
+Після успішного виконання CRUD-операції необхідно оновити інформацію, що відображається в інтерфейсі.
+
+Для цього використовується метод:
+
+`invalidateQueries()`
+
+Приклад:
+
+```typescript
+onSuccess: async (): Promise<void> => {
+  await queryClient.invalidateQueries({
+    queryKey: ["employees"],
+  });
+},
+```
+
+Після інвалідації відповідні активні запити можуть бути виконані повторно.
+
+Це дозволяє відображати актуальну інформацію без необхідності вручну оновлювати сторінку браузера.
+
+### 17.5. Стани HTTP-запитів
+
+TanStack Query дозволяє відстежувати стан виконання запитів.
+
+| Стан | Призначення |
+|---|---|
+| isLoading | Початкове завантаження даних |
+| isPending | Виконання операції |
+| isError | Виникнення помилки |
+| isSuccess | Успішне виконання операції |
+
+Залежно від стану запиту React-компоненти відображають відповідні повідомлення.
+
+Наприклад, під час завантаження списку працівників користувач бачить повідомлення:
+
+`Завантаження працівників...`
+
+У разі помилки:
+
+`Помилка завантаження працівників.`
+
+---
+
+## 18. Керування формами через React Hook Form
+
+### 18.1. Загальна інформація
+
+Для реалізації форм у клієнтському застосунку використовується React Hook Form.
+
+Бібліотека забезпечує:
+
+- Реєстрацію полів форми.
+- Отримання введених значень.
+- Обробку надсилання форми.
+- Відстеження помилок.
+- Заповнення форми початковими даними.
+- Взаємодію з бібліотеками валідації.
+
+React Hook Form використовується в усіх основних формах застосунку.
+
+### 18.2. Реєстрація полів
+
+Для підключення поля до форми використовується метод `register`.
+
+Приклад:
+
+```tsx
+<input
+  className="border p-2 w-full"
+  placeholder="ПІБ"
+  {...register("fullName")}
+/>
+```
+
+Метод `register` дозволяє React Hook Form керувати значенням поля.
+
+### 18.3. Обробка надсилання форми
+
+Для обробки введених даних використовується `handleSubmit`.
+
+Перед викликом функції надсилання дані проходять перевірку відповідно до налаштованої схеми валідації.
+
+Якщо значення коректні, виконується відповідна мутація TanStack Query.
+
+Якщо дані містять помилки, користувач отримує повідомлення біля відповідних полів.
+
+### 18.4. Заповнення форми під час редагування
+
+Під час редагування наявного запису необхідно відобразити його поточні значення.
+
+Для цього використовується метод:
+
+`reset()`
+
+Після отримання даних із сервера форма автоматично заповнюється інформацією про вибраного працівника або місце зберігання.
+
+Це дозволяє користувачу змінювати наявні значення без повторного введення всієї інформації.
+
+---
+
+## 19. Валідація даних через Zod
+
+### 19.1. Призначення валідації
+
+Для перевірки введених даних використовується бібліотека Zod.
+
+Валідація виконується перед надсиланням інформації на сервер.
+
+Це дозволяє:
+
+- Перевіряти обов'язкові поля.
+- Контролювати довжину текстових значень.
+- Перевіряти формат email.
+- Перевіряти числові значення.
+- Відображати зрозумілі повідомлення про помилки.
+
+### 19.2. Валідація працівників
+
+Для створення та редагування працівників використовується схема:
+
+```typescript
+const employeeSchema = z.object({
+  fullName: z.string().min(3, "Ім'я занадто коротке"),
+  rank: z.string().min(2, "Вкажіть звання"),
+  position: z.string().min(2, "Вкажіть посаду"),
+});
+```
+
+Основні правила:
+
+| Поле | Правило |
+|---|---|
+| fullName | Мінімум 3 символи |
+| rank | Мінімум 2 символи |
+| position | Мінімум 2 символи |
+
+Якщо введене значення не відповідає правилу, форма відображає повідомлення про помилку.
+
+### 19.3. Валідація місць зберігання
+
+Для місць зберігання використовується схема:
+
+```typescript
+const storageLocationSchema = z.object({
+  name: z.string().min(2, "Назва складу занадто коротка"),
+  employeeId: z.number().int().positive(
+    "Оберіть відповідального працівника",
+  ),
+});
+```
+
+Правила перевірки:
+
+| Поле | Правило |
+|---|---|
+| name | Мінімум 2 символи |
+| employeeId | Додатне ціле число |
+
+Це забезпечує перевірку назви та вибору відповідального працівника.
+
+### 19.4. Валідація авторизації
+
+У формі входу перевіряються:
+
+- Коректність email.
+- Наявність пароля.
+
+У разі некоректного введення форма відображає відповідне повідомлення.
+
+### 19.5. Демонстрація помилок валідації
+
+На рисунку 13 наведено приклад перевірки форми створення працівника.
+
+![Помилки валідації форми](docs/images/frontend-validation.png)
+
+**Рисунок 13. Відображення помилок валідації у React Hook Form та Zod**
+
+---
+
+## 20. Обробка помилок у клієнтському застосунку
+
+У проєкті реалізовано обробку основних помилок взаємодії з користувачем і сервером.
+
+### 20.1. Помилки введення
+
+Якщо користувач вводить некоректні значення, форма відображає повідомлення відповідно до правил Zod.
+
+Некоректні дані не передаються до функції успішного надсилання форми.
+
+### 20.2. Помилки HTTP-запитів
+
+Якщо сервер повертає помилку або недоступний, TanStack Query переводить відповідний запит у стан помилки.
+
+React-компонент відображає повідомлення про невдале виконання операції.
+
+### 20.3. Помилки авторизації
+
+Якщо користувач вводить неправильні облікові дані, сервер відхиляє запит авторизації.
+
+Клієнтський застосунок відображає повідомлення про неможливість входу.
+
+### 20.4. Обробка стану завантаження
+
+Під час виконання операцій застосунок може відображати повідомлення про завантаження та блокувати повторне натискання кнопок надсилання.
+
+Це допомагає уникати випадкового повторного виконання операцій.
+
+---
+
+## 21. Підсумок реалізації
+
+Використання Axios, TanStack Query, React Hook Form та Zod дозволило реалізувати структурований підхід до роботи із серверними даними.
+
+Основні результати:
+
+1. Централізовано налаштовано HTTP-клієнт.
+2. Реалізовано типізовані API-запити.
+3. Організовано кешування серверних даних.
+4. Реалізовано оновлення кешу після CRUD-операцій.
+5. Створено форми введення та редагування.
+6. Налаштовано перевірку введених значень.
+7. Реалізовано повідомлення про помилки.
+8. Забезпечено взаємодію клієнтської частини з REST API.
+
+---
+
+## 22. Встановлення та запуск застосунку
+
+### 22.1. Системні вимоги
+
+Для локального запуску клієнтської частини необхідні:
+
+- Node.js.
+- pnpm.
+- Git.
+- Сучасний веббраузер.
+- Запущена серверна частина KPZ_BACKEND.
+
+Серверна частина використовує Express, TypeScript, TypeORM та PostgreSQL.
+
+Вона розміщена в окремому репозиторії:
+
+[KPZ_BACKEND](https://github.com/MRBorovski/KPZ_BACKEND)
+
+### 22.2. Клонування репозиторію
+
+Для отримання вихідного коду необхідно виконати:
+
+```bash
+git clone https://github.com/MRBorovski/KPZ_FRONTEND.git
+```
+
+Після клонування перейти до каталогу проєкту:
+
+```bash
+cd KPZ_FRONTEND
+```
+
+### 22.3. Встановлення залежностей
+
+Для встановлення залежностей використовується менеджер пакетів pnpm.
+
+```bash
+pnpm install
+```
+
+Для встановлення залежностей відповідно до зафіксованих версій:
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+Залежності проєкту визначаються у файлі:
+
+`package.json`
+
+Зафіксовані версії зберігаються у:
+
+`pnpm-lock.yaml`
+
+### 22.4. Налаштування змінних середовища
+
+Для визначення адреси серверної частини використовується змінна середовища:
+
+`VITE_API_URL`
+
+У кореневому каталозі проєкту необхідно створити файл:
+
+`.env`
+
+Для локального запуску:
+
+```env
+VITE_API_URL=http://localhost:4000
+```
+
+Важливо, що префікс `/v1` уже додається в конфігурації Axios.
+
+Тому в значенні `VITE_API_URL` його вказувати не потрібно.
+
+Файл `.env` не повинен завантажуватися до публічного GitHub-репозиторію.
+
+Для цього в `.gitignore` передбачено:
+
+```gitignore
+.env
+.env.*
+!.env.example
+```
+
+### 22.5. Запуск серверної частини
+
+Перед запуском фронтенду необхідно переконатися, що серверна частина працює.
+
+У локальному середовищі API доступний за адресою:
+
+`http://localhost:4000/v1`
+
+Сервер можна запустити відповідно до інструкцій репозиторію KPZ_BACKEND.
+
+Наприклад, у середовищі Docker:
+
+```bash
+npm run docker:dev
+```
+
+Для роботи серверної частини також необхідна база даних PostgreSQL.
+
+### 22.6. Запуск фронтенду
+
+Після встановлення залежностей і налаштування `.env` застосунок можна запустити командою:
+
+```bash
+pnpm run dev
+```
+
+Команда запускає локальний сервер розробки Vite.
+
+У нашому середовищі застосунок відкривається за адресою:
+
+`http://localhost:5173`
+
+Після запуску користувач може відкрити вебінтерфейс у браузері.
+
+### 22.7. Авторизація
+
+Для доступу до захищених сторінок необхідно виконати вхід до системи.
+
+Сторінка авторизації:
+
+`http://localhost:5173/login`
+
+Користувач вводить email і пароль.
+
+Після успішної авторизації застосунок отримує JWT від серверної частини.
+
+Токен зберігається в Zustand Store та використовується для подальших HTTP-запитів.
+
+Для навчального тестування використовувався обліковий запис:
+
+`admin@admin.com`
+
+Пароль необхідно отримати з налаштувань тестового середовища. Реальні облікові дані не повинні публікуватися в README.
+
+### 22.8. Перевірка роботи
+
+Після запуску необхідно перевірити:
+
+1. Відкриття головної сторінки.
+2. Роботу авторизації.
+3. Перехід до списку працівників.
+4. Отримання даних із серверного API.
+5. Роботу сторінок місць зберігання.
+6. Виконання CRUD-операцій.
+7. Вихід із системи.
+8. Перенаправлення на сторінку входу після виходу.
+
+Якщо серверна частина недоступна, операції отримання та зміни даних можуть завершуватися помилками.
+
+---
+
+## 23. Команди проєкту
+
+### 23.1. Основні команди
+
+Для керування проєктом використовуються команди pnpm.
+
+| Команда | Призначення |
+|---|---|
+| `pnpm install` | Встановлення залежностей |
+| `pnpm install --frozen-lockfile` | Встановлення за lock-файлом |
+| `pnpm run dev` | Запуск середовища розробки |
+| `pnpm run build` | Створення збірки |
+| `pnpm run lint` | Перевірка ESLint |
+
+### 23.2. Фінальна збірка
+
+Для перевірки TypeScript та створення збірки використовується:
+
+```bash
+pnpm run build
+```
+
+У проєкті команда збірки виконує перевірку TypeScript і запускає Vite.
+
+Результат збірки розміщується в каталозі:
+
+`dist`
+
+### 23.3. Перевірка ESLint
+
+Для статичного аналізу програмного коду використовується команда:
+
+```bash
+pnpm run lint
+```
+
+Під час фінальної перевірки розробленого застосунку ESLint завершився без помилок і попереджень.
+
+### 23.4. Перевірка Git
+
+Для перевірки локальних змін використовується:
+
+```bash
+git status
+```
+
+Для завантаження змін до репозиторію:
+
+```bash
+git add .
+git commit -m "Update frontend"
+git push origin main
+```
+
+Перед виконанням коміту необхідно перевірити, що до нього не потрапляють приватні файли та конфіденційні дані.
+
+---
+
+## 24. Можливі проблеми під час запуску
+
+### 24.1. Vite не знайдено
+
+Якщо під час запуску виникає повідомлення:
+
+```text
+"vite" не является внутренней или внешней командой
+```
+
+Це може означати, що залежності проєкту ще не встановлено.
+
+Для виправлення необхідно виконати:
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+Після цього повторити запуск:
+
+```bash
+pnpm run dev
+```
+
+### 24.2. Помилка підключення до API
+
+Якщо застосунок не може отримати дані, необхідно перевірити:
+
+1. Чи запущений бекенд.
+2. Чи доступний порт `4000`.
+3. Чи правильно вказано `VITE_API_URL`.
+4. Чи працює PostgreSQL.
+5. Чи не виникають помилки в консолі браузера.
+
+### 24.3. Помилка авторизації
+
+Якщо користувач не може увійти до системи, необхідно перевірити:
+
+- Правильність email.
+- Правильність пароля.
+- Доступність серверного API.
+- Наявність тестового користувача в базі даних.
+
+### 24.4. Помилки під час збірки
+
+Якщо команда `pnpm run build` завершується помилкою, необхідно перевірити:
+
+- Повідомлення TypeScript.
+- Коректність імпортів.
+- Наявність необхідних залежностей.
+- Правильність структури файлів.
+- Налаштування конфігурації проєкту.
+
+---
+
+## 25. Тестування клієнтського застосунку
+
+### 25.1. Мета тестування
+
+Тестування клієнтського застосунку проводилося для перевірки правильності реалізації користувацького інтерфейсу, маршрутизації, CRUD-операцій, авторизації та взаємодії із серверною частиною.
+
+Основними завданнями тестування були:
+
+1. Перевірка доступності сторінок застосунку.
+2. Перевірка навігації між розділами.
+3. Перевірка авторизації користувачів.
+4. Перевірка захисту маршрутів.
+5. Перевірка CRUD-операцій для працівників.
+6. Перевірка CRUD-операцій для місць зберігання.
+7. Перевірка валідації форм.
+8. Перевірка обробки помилок API.
+9. Перевірка збереження стану авторизації.
+10. Перевірка фінальної збірки та ESLint.
+
+### 25.2. Інструменти тестування
+
+Для перевірки застосунку використовувалися:
+
+| Інструмент | Призначення |
+|---|---|
+| Веббраузер | Перевірка користувацького інтерфейсу |
+| React Developer Tools | Аналіз компонентів React |
+| Browser Developer Tools | Перевірка HTTP-запитів та помилок |
+| PowerShell | Виконання команд запуску та перевірки |
+| TypeScript Compiler | Перевірка типізації |
+| Vite | Збірка застосунку |
+| ESLint | Статичний аналіз коду |
+| Postman | Перевірка серверного REST API |
+
+### 25.3. Перевірка авторизації
+
+Під час ручного тестування перевірено такі сценарії:
+
+| № | Сценарій | Очікуваний результат | Фактичний результат |
+|---|---|---|---|
+| 1 | Вхід із правильними даними | Перехід на головну сторінку | Успішно |
+| 2 | Вхід із неправильним паролем | Повідомлення про помилку | Успішно |
+| 3 | Оновлення сторінки після входу | Авторизація зберігається | Успішно |
+| 4 | Вихід із системи | Токен видаляється | Успішно |
+| 5 | Відкриття захищеної сторінки без JWT | Перенаправлення на `/login` | Успішно |
+| 6 | Повторний вхід після виходу | Доступ відновлюється | Успішно |
+| 7 | Показ та приховування пароля | Перемикання видимості | Успішно |
+
+Результати підтвердили правильність роботи реалізованого механізму авторизації на рівні клієнтського застосунку.
+
+### 25.4. Перевірка CRUD-операцій працівників
+
+Для перевірки функціональності працівників виконано такі сценарії:
+
+| № | Тестовий сценарій | Результат |
+|---|---|---|
+| 1 | Відкриття списку працівників | Успішно |
+| 2 | Створення нового працівника | Успішно |
+| 3 | Перегляд створеного запису | Успішно |
+| 4 | Редагування інформації | Успішно |
+| 5 | Збереження змін після оновлення сторінки | Успішно |
+| 6 | Видалення тестового працівника | Успішно |
+
+Усі основні CRUD-операції для працівників працюють коректно.
+
+### 25.5. Перевірка CRUD-операцій місць зберігання
+
+Для модуля місць зберігання перевірено:
+
+| № | Тестовий сценарій | Результат |
+|---|---|---|
+| 1 | Відкриття списку місць зберігання | Успішно |
+| 2 | Створення нового місця | Успішно |
+| 3 | Призначення відповідального працівника | Успішно |
+| 4 | Перегляд створеного запису | Успішно |
+| 5 | Редагування назви | Успішно |
+| 6 | Зміна відповідального працівника | Успішно |
+| 7 | Збереження змін після оновлення сторінки | Успішно |
+| 8 | Видалення тестового запису | Успішно |
+
+Результати підтвердили працездатність CRUD-операцій та взаємодії між сутностями.
+
+### 25.6. Перевірка валідації
+
+Під час тестування форм перевірено:
+
+- Введення порожніх обов'язкових полів.
+- Введення занадто коротких текстових значень.
+- Некоректний формат email.
+- Відсутність вибраного відповідального працівника.
+- Відображення повідомлень про помилки.
+
+Валідація виконувалася за допомогою React Hook Form та Zod.
+
+У разі некоректного введення користувач отримував відповідне повідомлення.
+
+### 25.7. Перевірка обробки помилок API
+
+Для перевірки поведінки застосунку в разі недоступності серверної частини було виконано тестування з вимкненим бекендом.
+
+Після спроби отримання даних застосунок відображав повідомлення про помилку завантаження.
+
+Після відновлення роботи сервера доступ до даних було відновлено.
+
+### 25.8. Перевірка TypeScript та Vite
+
+Для перевірки типізації та створення збірки використовувалася команда:
+
+```bash
+pnpm run build
+```
+
+Команда виконує:
+
+1. Перевірку TypeScript.
+2. Збірку застосунку через Vite.
+
+Під час фінальної перевірки збірка завершилася успішно.
+
+### 25.9. Перевірка ESLint
+
+Для статичного аналізу коду використовувалася команда:
+
+```bash
+pnpm run lint
+```
+
+Під час розробки було виправлено помилки типізації, обробки Promise, структури компонентів і форматування JSX.
+
+Після внесення змін ESLint завершився без помилок і попереджень.
+
+### 25.10. Підсумок тестування
+
+За результатами ручного тестування підтверджено:
+
+- Працездатність користувацького інтерфейсу.
+- Коректність маршрутизації.
+- Роботу авторизації.
+- Збереження стану користувача.
+- Захист клієнтських маршрутів.
+- Виконання CRUD-операцій.
+- Коректність валідації форм.
+- Обробку помилок API.
+- Успішне виконання збірки.
+- Відсутність помилок ESLint.
+
+---
+
+## 26. Результати розробки
+
+У межах виконання лабораторних робіт розроблено клієнтську частину інформаційної системи обліку майна та персоналу.
+
+Основні результати:
+
+1. Створено React-застосунок із використанням TypeScript.
+2. Налаштовано середовище розробки Vite.
+3. Реалізовано маршрутизацію через TanStack Router.
+4. Створено спільний макет користувацького інтерфейсу.
+5. Реалізовано сторінки перегляду працівників.
+6. Додано створення, редагування та видалення працівників.
+7. Реалізовано модуль керування місцями зберігання.
+8. Додано можливість призначення відповідального працівника.
+9. Налаштовано взаємодію з REST API через Axios.
+10. Використано TanStack Query для керування серверними даними.
+11. Реалізовано авторизацію через JWT.
+12. Використано Zustand для збереження стану авторизації.
+13. Додано захист маршрутів.
+14. Реалізовано валідацію форм через React Hook Form і Zod.
+15. Створено інтерфейс із використанням Tailwind CSS.
+16. Проведено ручне тестування основних функцій.
+17. Виконано фінальну перевірку TypeScript, Vite та ESLint.
+
+---
+
+## 27. Висновки
+
+У результаті виконання роботи розроблено клієнтську частину інформаційної системи обліку майна та персоналу.
+
+Використання React і TypeScript дозволило реалізувати компонентний користувацький інтерфейс із підтримкою статичної типізації.
+
+Застосування TanStack Router забезпечило організацію маршрутизації між сторінками, а TanStack Query дозволило реалізувати отримання, кешування та оновлення серверних даних.
+
+Використання Axios забезпечило взаємодію із серверною частиною через REST API.
+
+Для реалізації авторизації використано JWT та Zustand, що дозволило організувати збереження стану користувача та передачу токена в HTTP-запитах.
+
+React Hook Form і Zod забезпечили перевірку введених даних та відображення повідомлень про помилки.
+
+Під час тестування підтверджено працездатність основних функцій системи.
+
+Розроблений застосунок забезпечує зручний інтерфейс для керування працівниками та місцями зберігання й може бути використаний як навчальний приклад сучасного клієнт-серверного вебзастосунку.
+
+---
+
+## 28. Репозиторії проєкту
+
+Проєкт складається з двох частин.
+
+**Клієнтська частина:**
+
+[KPZ_FRONTEND](https://github.com/MRBorovski/KPZ_FRONTEND)
+
+**Серверна частина:**
+
+[KPZ_BACKEND](https://github.com/MRBorovski/KPZ_BACKEND)
+
+Обидві частини взаємодіють через REST API.
+
+---
+
